@@ -370,6 +370,10 @@ class DynamicObject:
         idx = np.searchsorted(self.timestamps, timestamp)
         idx = max(idx, 1)  # when idx is 0, force it to 1 for interpolation logic below
 
+        # Single-observation objects can't interpolate — return the only pose
+        if len(self.timestamps) == 1:
+            return self.centers[0], self.dimensions[0], self.orientations[0]
+
         t0, t1 = self.timestamps[idx - 1], self.timestamps[idx]
         alpha = (timestamp - t0) / (t1 - t0) if t1 != t0 else 0.0
 

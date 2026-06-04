@@ -272,6 +272,44 @@ def register_dataloader_local() -> None:
         ),
     )
 
+    # Front-only (1-view) HD Map for AV fine-tuning with single camera
+    FRONT_CAMERA = ("camera_front_wide_120fov",)
+    front_only_aug = L(AugmentationConfig)(
+        resolution_hw=(720, 1280),
+        fps_downsample_factor=1,
+        num_video_frames=29,
+        camera_keys=FRONT_CAMERA,
+        camera_view_mapping={FRONT_CAMERA[0]: DEFAULT_CAMERA_VIEW_MAPPING[FRONT_CAMERA[0]]},
+        camera_video_key_mapping={FRONT_CAMERA[0]: DEFAULT_VIDEO_KEY_MAPPING[FRONT_CAMERA[0]]},
+        camera_caption_key_mapping={FRONT_CAMERA[0]: DEFAULT_CAPTION_KEY_MAPPING[FRONT_CAMERA[0]]},
+        caption_probability={"dummy": 1.0},
+        single_caption_camera_name="camera_front_wide_120fov",
+        add_view_prefix_to_caption=True,
+        camera_prefix_mapping={FRONT_CAMERA[0]: DEFAULT_CAPTION_PREFIXES[FRONT_CAMERA[0]]},
+        camera_control_key_mapping={FRONT_CAMERA[0]: f"world_scenario_{FRONT_CAMERA[0]}"},
+    )
+
+    front_only_dataset = L(MultiviewTransferDataset)(
+        dataset_dir="assets/multiview_hdmap_posttrain_dataset",
+        augmentation_config=front_only_aug,
+        folder_to_camera_key={"ftheta_camera_front_wide_120fov": "camera_front_wide_120fov"},
+    )
+
+    cs.store(
+        group="data_train",
+        package="dataloader_train",
+        name="example_multiview_front_only_train_data_hdmap",
+        node=L(get_generic_dataloader)(
+            dataset=front_only_dataset,
+            sampler=L(get_sampler)(dataset=front_only_dataset) if dist.is_initialized() else None,
+            collate_fn=collate_fn,
+            batch_size=1,
+            drop_last=True,
+            num_workers=4,
+            pin_memory=True,
+        ),
+    )
+
     # Agibot 3-view multicontrol (edge, depth, seg, vis)
     # num_video_frames must match model: tokenizer.get_pixel_num_frames(state_t) = (24-1)*4+1 = 93
     for ctrl_type in ("edge", "depth", "seg", "vis"):
